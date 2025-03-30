@@ -22,7 +22,9 @@ class GoidaRepository:
         if not result:
             query = insert(GoidaModel).values(checkbox1=checkbox1, checkbox2=checkbox2, checkbox3=checkbox3, info1=info1, info2=info2, info3=info3)
             await self.session.execute(query)
+            await self.session.commit()
             return
 
         query = update(GoidaModel).where(uid=result.uid).values(checkbox1=checkbox1, checkbox2=checkbox2, checkbox3=checkbox3, info1=info1, info2=info2, info3=info3)
         await self.session.execute(query)
+        await self.session.commit()

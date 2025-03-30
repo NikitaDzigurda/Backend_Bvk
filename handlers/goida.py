@@ -23,6 +23,6 @@ async def post_goida(goida_schema: GoidaSchema, goida_rep: GoidaRepositoryDep):
     return 'Goida success!'
 
 
-@router.get('/')
+@router.get('/', response_model=GoidaSchema)
 async def get_goida(goida_rep: GoidaRepositoryDep):
     return await goida_rep.get()
