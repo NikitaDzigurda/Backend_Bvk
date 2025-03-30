@@ -1,7 +1,7 @@
 from pydantic import BaseModel
 
 
-class Goida(BaseModel):
+class GoidaSchema(BaseModel):
     checkbox1: bool
     checkbox2: bool
     checkbox3: bool

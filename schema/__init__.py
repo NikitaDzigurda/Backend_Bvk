@@ -1,4 +1,4 @@
-from schema.huina import Goida
+from schema.huina import GoidaSchema
 
 
-__all__ = ['Goida']
+__all__ = ['GoidaSchema']
