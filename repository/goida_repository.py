@@ -10,6 +10,11 @@ from model.goida_model import GoidaModel
 class GoidaRepository:
     session: AsyncSession
 
+    async def get(self):
+        query = select(GoidaModel)
+        result = (await self.session.execute(query)).scalar()
+        return result
+
     async def update(self, checkbox1, checkbox2, checkbox3, info1, info2, info3):
         query = select(GoidaModel)
         result = (await self.session.execute(query)).scalar()
