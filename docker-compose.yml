@@ -10,3 +10,18 @@ services:
       POSTGRES_PASSWORD: password
       POSTGRES_USER: trial-api
       POSTGRES_DB: trial
+    networks:
+      - trial-network
+
+  web:
+    image: dylorone/trial-backend-web
+    ports:
+      - "8000:8000"
+    depends_on:
+      - db
+    networks:
+      - trial-network
+
+networks:
+  trial-network:
+    driver: bridge
