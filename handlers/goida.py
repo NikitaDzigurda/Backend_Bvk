@@ -1,4 +1,5 @@
-from fastapi import APIRouter
+
+from fastapi import APIRouter, HTTPException
 from model import GoidaModel
 from schema import GoidaSchema
 from repository import GoidaRepository
@@ -25,4 +26,8 @@ async def post_goida(goida_schema: GoidaSchema, goida_rep: GoidaRepositoryDep):
 
 @router.get('/', response_model=GoidaSchema)
 async def get_goida(goida_rep: GoidaRepositoryDep):
-    return await goida_rep.get()
+    result = await goida_rep.get()
+    if not result:
+        raise HTTPException(status_code=404, detail="No data uploaded")
+
+    return result
