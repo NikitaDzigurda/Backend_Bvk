@@ -10,7 +10,7 @@ build_push:
   stage: build_push
   image: docker:git
   services:
-    - name: "docker:dind-rootless"
+    - name: "docker:25.0.3-dind-rootless"
   variables:
     DOCKER_HOST: "unix:///runner/services/docker/docker.sock"
     IMAGE: $CI_REGISTRY_IMAGE/$CI_COMMIT_REF_SLUG:$CI_COMMIT_SHA
