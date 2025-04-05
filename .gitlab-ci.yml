@@ -12,6 +12,7 @@ build_push:
   services:
     - name: "docker:24.0.5-dind-rootless"
   variables:
+    DOCKER_HOST: "unix:///runner/services/docker/docker.sock"
     IMAGE: $CI_REGISTRY_IMAGE/$CI_COMMIT_REF_SLUG:$CI_COMMIT_SHA
     IMAGELATEST: $CI_REGISTRY_IMAGE/$CI_COMMIT_REF_SLUG:latest
     IMAGESTABLE: $CI_REGISTRY_IMAGE/$CI_COMMIT_REF_SLUG:stable
