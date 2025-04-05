@@ -12,7 +12,7 @@ RUN poetry add uvicorn[standard]
 
 RUN poetry add alembic
 
-# RUN chmod +x ./entrypoint.sh
+RUN chmod +x ./entrypoint.sh
 
 EXPOSE 8000
 
