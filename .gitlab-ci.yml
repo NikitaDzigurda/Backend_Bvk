@@ -8,9 +8,9 @@ stages:
 
 build_push:
   stage: build_push
-  image: docker:25.0
+  image: docker:28.0.1
   services:
-    - name: "docker:25.0-dind-rootless"
+    - name: "docker:28.0.1-dind-rootless"
   variables:
     IMAGE: $CI_REGISTRY_IMAGE/$CI_COMMIT_REF_SLUG:$CI_COMMIT_SHA
     IMAGELATEST: $CI_REGISTRY_IMAGE/$CI_COMMIT_REF_SLUG:latest
