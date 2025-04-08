@@ -1,10 +1,16 @@
 from typing import Annotated
 
-from fastapi import Depends
+from fastapi import Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
+from fastapi.security import OAuth2PasswordBearer
+from jose import jwt, JWTError
 
+from settings import DBSettings
 from database.provider import get_db_session
-from repository import GoidaRepository
+from repository import GoidaRepository, UserRepository
+from service import AuthService, UserService
+
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="auth/token")
 
 
 def get_goida_repository(session: Annotated[AsyncSession, Depends(get_db_session)]) -> GoidaRepository:
@@ -13,3 +19,40 @@ def get_goida_repository(session: Annotated[AsyncSession, Depends(get_db_session
 
 GoidaRepositoryDep = Annotated[GoidaRepository, Depends(get_goida_repository)]
 
+
+def get_user_repository(session: Annotated[AsyncSession, Depends(get_db_session)]) -> UserRepository:
+    return UserRepository(db_session=session)
+
+
+def get_auth_service(
+        user_repository: Annotated[UserRepository,Depends(get_user_repository)]
+
+) -> AuthService:
+    try:
+        settings = DBSettings()
+        if not settings.JWT_SECRET_KEY:
+            raise ValueError("JWT_SECRET_KEY is missing in settings")
+
+        return AuthService(user_repository=user_repository,
+                           settings=settings)
+
+    except:
+        pass
+
+
+def get_user_service(
+        user_repository: Annotated[UserRepository, Depends(get_user_repository)],
+        auth_service: Annotated[AuthService, Depends(get_auth_serivce)]
+) -> UserService:
+    return UserService(user_repository=user_repository, auth_service=auth_service)
+
+
+async def get_current_user(token: str = Depends(oauth2_scheme)):
+    try:
+        payload = jwt.decode(token, DBSettings.JWT_SECRET_KEY, algorithms=[DBSettings.JWT_ENCODE_ALGORITHM])
+        user_id: str = payload.get("user_id")
+        if not user_id:
+            raise HTTPException(status_code=401, detail="Invalid token")
+        return user_id
+    except JWTError:
+        raise HTTPException(status_code=403, detail="Token is invalid or expired")
