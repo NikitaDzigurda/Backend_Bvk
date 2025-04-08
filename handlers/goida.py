@@ -1,8 +1,6 @@
 
 from fastapi import APIRouter, HTTPException
-from model import GoidaModel
 from schema import GoidaSchema
-from repository import GoidaRepository
 from dependencies import GoidaRepositoryDep
 
 router = APIRouter(
