@@ -21,7 +21,8 @@ class UserRepository:
             password=bcrypt_context.hash(user.password)
         ).returning(UserModel.id)
 
-        user_id: int = await self.db_session.execute(query).scalar()
+        result = await self.db_session.execute(query)
+        user_id: int = result.scalar()
         await self.db_session.commit()
         return await self.get_user(user_id)
 

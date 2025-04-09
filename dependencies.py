@@ -20,11 +20,11 @@ def get_goida_repository(session: Annotated[AsyncSession, Depends(get_db_session
 GoidaRepositoryDep = Annotated[GoidaRepository, Depends(get_goida_repository)]
 
 
-def get_user_repository(session: Annotated[AsyncSession, Depends(get_db_session)]) -> UserRepository:
+async def get_user_repository(session: Annotated[AsyncSession, Depends(get_db_session)]) -> UserRepository:
     return UserRepository(db_session=session)
 
 
-def get_auth_service(
+async def get_auth_service(
         user_repository: Annotated[UserRepository,Depends(get_user_repository)]
 
 ) -> AuthService:
@@ -40,9 +40,9 @@ def get_auth_service(
         pass
 
 
-def get_user_service(
+async def get_user_service(
         user_repository: Annotated[UserRepository, Depends(get_user_repository)],
-        auth_service: Annotated[AuthService, Depends(get_auth_serivce)]
+        auth_service: Annotated[AuthService, Depends(get_auth_service)]
 ) -> UserService:
     return UserService(user_repository=user_repository, auth_service=auth_service)
 
