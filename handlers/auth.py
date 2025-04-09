@@ -20,8 +20,7 @@ async def login(
 ):
 
     try:
-        return auth_service.login(body.username, body.password)
+        return await auth_service.login(body.email, body.password)
 
-    except:
-        pass
-
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))

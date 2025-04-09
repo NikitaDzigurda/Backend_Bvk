@@ -33,7 +33,7 @@ class AuthService:
                 headers={"WWW-Authenticate": "Bearer"},
             )
 
-    async def generate_access_token(self, user_id: str):
+    async def generate_access_token(self, user_id: int):
         payload = {
             "user_id": user_id,
             "exp": dt.now(timezone.utc) + timedelta(days=7)

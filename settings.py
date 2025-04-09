@@ -6,13 +6,13 @@ from pydantic_settings import BaseSettings
 
 class DBSettings(BaseSettings):
     DATABASE_NAME: str = "trial"
-    HOST: str = "db"
+    HOST: str = "localhost"
     DB_USERNAME: str = "trial-api"
     PASSWORD: str = "password"
     DRIVER: str = "postgresql+asyncpg"
     PORT: int = 5432
-    SECRET_KEY: str = 'baf452a8d4d142a85ac84eddd965dda14a8b6e0a31bcad87eedf62cd851715ed'
-    ALGORITHM: str = 'HS256'
+    JWT_SECRET_KEY: str = 'baf452a8d4d142a85ac84eddd965dda14a8b6e0a31bcad87eedf62cd851715ed'
+    JWT_ENCODE_ALGORITHM: str = 'HS256'
 
     def __init__(self, **values: Any):
         print("DBSettings __init__")

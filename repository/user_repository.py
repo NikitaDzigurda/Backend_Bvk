@@ -18,7 +18,7 @@ class UserRepository:
     async def create_user(self, user: UserCreateSchema) -> UserModel:
         query = insert(UserModel).values(
             email=user.email,
-            password=bcrypt_context.hash(user.password)
+            hashed_password=bcrypt_context.hash(user.password)
         ).returning(UserModel.id)
 
         result = await self.db_session.execute(query)
@@ -28,7 +28,8 @@ class UserRepository:
 
     async def get_user(self, user_id) -> Optional[UserModel]:
         query = select(UserModel).where(UserModel.id == user_id)
-        return await self.db_session.execute(query).scalar_one_or_none()
+        result = await self.db_session.execute(query)
+        return result.scalar_one_or_none()
 
     async def get_user_by_email(self, email: str) -> UserModel | None:
         query = select(UserModel).where(UserModel.email == email)

@@ -7,17 +7,10 @@ from jose import jwt, JWTError
 
 from settings import DBSettings
 from database.provider import get_db_session
-from repository import GoidaRepository, UserRepository
+from repository import UserRepository
 from service import AuthService, UserService
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="auth/token")
-
-
-def get_goida_repository(session: Annotated[AsyncSession, Depends(get_db_session)]) -> GoidaRepository:
-    return GoidaRepository(session=session)
-
-
-GoidaRepositoryDep = Annotated[GoidaRepository, Depends(get_goida_repository)]
 
 
 async def get_user_repository(session: Annotated[AsyncSession, Depends(get_db_session)]) -> UserRepository:
@@ -25,19 +18,16 @@ async def get_user_repository(session: Annotated[AsyncSession, Depends(get_db_se
 
 
 async def get_auth_service(
-        user_repository: Annotated[UserRepository,Depends(get_user_repository)]
-
+    user_repository: Annotated[UserRepository, Depends(get_user_repository)]
 ) -> AuthService:
     try:
         settings = DBSettings()
         if not settings.JWT_SECRET_KEY:
             raise ValueError("JWT_SECRET_KEY is missing in settings")
 
-        return AuthService(user_repository=user_repository,
-                           settings=settings)
-
-    except:
-        pass
+        return AuthService(user_repository=user_repository, settings=settings)
+    except Exception as e:
+        raise RuntimeError(f"Failed to create AuthService: {e}")
 
 
 async def get_user_service(

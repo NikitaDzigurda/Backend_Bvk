@@ -7,5 +7,5 @@ class UserCreateSchema(BaseModel):
 
 
 class UserLoginSchema(BaseModel):
-    id: str
+    id: int
     access_token: str
