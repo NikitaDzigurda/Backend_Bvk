@@ -22,7 +22,7 @@ class AuthService:
         self._validate_user_credentials(user, password)
 
         access_token = await self.generate_access_token(user_id=user.id)
-        return UserLoginSchema(user_id=user.id, access_token=access_token)
+        return UserLoginSchema(id=user.id, access_token=access_token)
 
     @staticmethod
     def _validate_user_credentials(user: UserModel, password: str):

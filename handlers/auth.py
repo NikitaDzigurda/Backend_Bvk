@@ -24,3 +24,11 @@ async def login(
 
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.post("/token")
+async def token(
+    auth_service: Annotated[AuthService, Depends(get_auth_service)],
+    form_data: Annotated[OAuth2PasswordRequestForm, Depends()]):
+    user_dict = await auth_service.login(form_data.username, form_data.password)
+    return {"access_token": user_dict.access_token, "token_type": "bearer"}
