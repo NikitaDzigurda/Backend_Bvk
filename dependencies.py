@@ -1,14 +1,14 @@
-from typing import Annotated
-
 from fastapi import Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 from fastapi.security import OAuth2PasswordBearer
 from jose import jwt, JWTError
 
+from typing import Annotated
 from settings import DBSettings
 from database.provider import get_db_session
 from repository import UserRepository
 from service import AuthService, UserService
+from exception import TokenNotCorrectException
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="auth/token")
 
@@ -39,10 +39,11 @@ async def get_user_service(
 
 async def get_current_user(token: str = Depends(oauth2_scheme)):
     try:
-        payload = jwt.decode(token, DBSettings.JWT_SECRET_KEY, algorithms=[DBSettings.JWT_ENCODE_ALGORITHM])
+        payload = jwt.decode(token, DBSettings().JWT_SECRET_KEY, algorithms=[DBSettings().JWT_ENCODE_ALGORITHM])
         user_id: str = payload.get("user_id")
         if not user_id:
             raise HTTPException(status_code=401, detail="Invalid token")
         return user_id
+
     except JWTError:
-        raise HTTPException(status_code=403, detail="Token is invalid or expired")
+        raise TokenNotCorrectException()

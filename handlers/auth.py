@@ -6,7 +6,7 @@ from fastapi.responses import RedirectResponse
 from schema import UserLoginSchema, UserCreateSchema
 from service import AuthService
 from dependencies import get_auth_service
-
+from exception import UserNotFoundedException, UserNotCorrectPasswordException
 router = APIRouter(prefix="/auth", tags=['auth'])
 
 
@@ -15,20 +15,30 @@ router = APIRouter(prefix="/auth", tags=['auth'])
     response_model=UserLoginSchema
 )
 async def login(
-        body: UserCreateSchema,
-        auth_service: Annotated[AuthService, Depends(get_auth_service)]
+    body: UserCreateSchema,
+    auth_service: Annotated[AuthService, Depends(get_auth_service)]
 ):
 
     try:
         return await auth_service.login(body.email, body.password)
 
-    except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
+    except UserNotFoundedException as e:
+        raise HTTPException(
+            status_code=404,
+            detail=e.detail)
+
+    except UserNotCorrectPasswordException as e:
+        raise HTTPException(
+            status_code=401,
+            detail=e.detail
+        )
 
 
 @router.post("/token")
 async def token(
     auth_service: Annotated[AuthService, Depends(get_auth_service)],
-    form_data: Annotated[OAuth2PasswordRequestForm, Depends()]):
+    form_data: Annotated[OAuth2PasswordRequestForm, Depends()]
+):
+
     user_dict = await auth_service.login(form_data.username, form_data.password)
     return {"access_token": user_dict.access_token, "token_type": "bearer"}
