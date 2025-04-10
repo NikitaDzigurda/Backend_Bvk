@@ -1,12 +1,14 @@
-import os
 from typing import Any
 
 from pydantic_settings import BaseSettings
+import os
+import dotenv
 
+dotenv.load_dotenv()
 
 class DBSettings(BaseSettings):
     DATABASE_NAME: str = "trial"
-    HOST: str = "localhost"
+    HOST: str = os.getenv("DB_HOST") if os.getenv("DB_HOST") is not None else "localhost"
     DB_USERNAME: str = "trial-api"
     PASSWORD: str = "password"
     DRIVER: str = "postgresql+asyncpg"
