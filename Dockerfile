@@ -1,6 +1,8 @@
-FROM python:3.12-apline
+FROM python:3.12.10-bookworm
 
 WORKDIR /app
+
+RUN echo starting...
 
 RUN pip install poetry
 
@@ -14,8 +16,9 @@ RUN poetry add alembic
 
 RUN chmod +x ./entrypoint.sh
 
-RUN apk add cherokee --update-cache --repository http://dl-3.alpinelinux.org/alpine/edge/testing/ --allow-untrusted
+# RUN apk add cherokee --update-cache --repository http://dl-3.alpinelinux.org/alpine/edge/testing/ --allow-untrusted
 EXPOSE 8000
-
+RUN apt update && apt install dos2unix
+RUN dos2unix *
 
 ENTRYPOINT ["bash", "./entrypoint.sh"]
