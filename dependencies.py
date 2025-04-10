@@ -4,11 +4,10 @@ from fastapi.security import OAuth2PasswordBearer
 from jose import jwt, JWTError
 
 from typing import Annotated
-from service import RecognitionService, AuthService, UserService
 from settings import DBSettings
 from database.provider import get_db_session
-from repository import UserRepository, RecognitionTasksRepository, UploadsRepository
-from service import AuthService, UserService
+from repository import UserRepository, UploadsRepository, RecognitionTasksRepository
+from service import AuthService, UserService, RecognitionService
 from exception import TokenNotCorrectException
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="auth/token")
@@ -30,8 +29,7 @@ async def get_user_repository(session: Annotated[AsyncSession, Depends(get_db_se
 
 
 async def get_auth_service(
-        user_repository: Annotated[UserRepository,Depends(get_user_repository)]
-
+    user_repository: Annotated[UserRepository, Depends(get_user_repository)]
 ) -> AuthService:
     try:
         settings = DBSettings()
@@ -57,6 +55,7 @@ async def get_current_user(token: str = Depends(oauth2_scheme)):
         if not user_id:
             raise HTTPException(status_code=401, detail="Invalid token")
         return user_id
+
     except JWTError:
         raise TokenNotCorrectException()
 

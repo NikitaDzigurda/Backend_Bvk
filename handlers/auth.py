@@ -19,7 +19,9 @@ async def login(
     body: UserCreateSchema,
     auth_service: Annotated[AuthService, Depends(get_auth_service)]
 ):
-    return await auth_service.login(body.email, body.password)
+
+    try:
+        return await auth_service.login(body.email, body.password)
 
     except UserNotFoundedException as e:
         raise HTTPException(
