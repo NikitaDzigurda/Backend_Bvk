@@ -20,5 +20,8 @@ class DBSettings(BaseSettings):
         print("DBSettings __init__")
         super().__init__(**values)
 
-    def get_url(self):
-        return f"{self.DRIVER}://{self.DB_USERNAME}:{self.PASSWORD}@{self.HOST}:{self.PORT}/{self.DATABASE_NAME}"
+    def get_url(self, is_async=True):
+        if is_async:
+            return f"{self.DRIVER}://{self.DB_USERNAME}:{self.PASSWORD}@{self.HOST}:{self.PORT}/{self.DATABASE_NAME}"
+        else:
+            return f"postgresql+psycopg2://{self.DB_USERNAME}:{self.PASSWORD}@{self.HOST}:{self.PORT}/{self.DATABASE_NAME}"
