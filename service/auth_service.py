@@ -2,7 +2,7 @@ from repository import UserRepository
 from settings import DBSettings
 from model import UserModel
 from schema import UserLoginSchema
-
+from exception import UserNotFoundedException, UserNotCorrectPasswordException
 from dataclasses import dataclass
 from jose import jwt
 from datetime import datetime as dt, timezone, timedelta
@@ -26,12 +26,11 @@ class AuthService:
 
     @staticmethod
     def _validate_user_credentials(user: UserModel, password: str):
-        if not user or not bcrypt_context.verify(password, user.hashed_password):
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Invalid email or password",
-                headers={"WWW-Authenticate": "Bearer"},
-            )
+        if not user:
+            raise UserNotFoundedException()
+
+        if not bcrypt_context.verify(password, user.hashed_password):
+            raise UserNotCorrectPasswordException()
 
     async def generate_access_token(self, user_id: int):
         payload = {
