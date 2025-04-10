@@ -1,0 +1,29 @@
+from fastapi import APIRouter, Depends, HTTPException
+from typing import Annotated
+from fastapi.security import OAuth2PasswordRequestForm
+from fastapi.responses import RedirectResponse
+
+from schema import UserLoginSchema, UserCreateSchema
+from service import AuthService
+from dependencies import get_auth_service
+
+router = APIRouter(prefix="/auth", tags=['auth'])
+
+
+@router.post(
+    '/login',
+    response_model=UserLoginSchema
+)
+async def login(
+        body: UserCreateSchema,
+        auth_service: Annotated[AuthService, Depends(get_auth_service)]
+):
+    return await auth_service.login(body.email, body.password)
+
+
+@router.post("/token")
+async def token(
+    auth_service: Annotated[AuthService, Depends(get_auth_service)],
+    form_data: Annotated[OAuth2PasswordRequestForm, Depends()]):
+    user_dict = await auth_service.login(form_data.username, form_data.password)
+    return {"access_token": user_dict.access_token, "token_type": "bearer"}

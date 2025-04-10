@@ -2,6 +2,7 @@ name: trial-backend
 
 services:
   db:
+    container_name: db
     image: postgres:17.4
     shm_size: 128mb
     ports:
@@ -14,14 +15,16 @@ services:
       - trial-network
 
   web:
-    image: dylorone/trial-backend-web
+    image: cont.bvksite.com/xacaton-sirius-2025/backend:latest
     ports:
       - "8000:8000"
     depends_on:
       - db
     networks:
       - trial-network
+    environment:
+      DB_HOST: "db"
 
 networks:
   trial-network:
-    driver: bridge
+#    driver: bridge

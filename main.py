@@ -1,6 +1,11 @@
+import os
+
 from fastapi import FastAPI
-from handlers import router
+from handlers import routers
 from fastapi.middleware.cors import CORSMiddleware
+
+if not os.path.exists("user-uploads"):
+    os.mkdir("user-uploads")
 
 app = FastAPI()
 
@@ -13,7 +18,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.include_router(router)
+for router in routers:
+    app.include_router(router)
 
 
 @app.get("/")
