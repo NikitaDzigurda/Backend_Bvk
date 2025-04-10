@@ -5,7 +5,7 @@ from settings import DBSettings
 
 settings = DBSettings()
 engine = create_async_engine(settings.get_url())
-session = sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+session = sessionmaker(engine, class_=AsyncSession, expire_on_commit=False, autoflush=False)
 
 
 async def get_db_session() -> AsyncSession:

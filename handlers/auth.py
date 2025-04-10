@@ -18,12 +18,7 @@ async def login(
         body: UserCreateSchema,
         auth_service: Annotated[AuthService, Depends(get_auth_service)]
 ):
-
-    try:
-        return await auth_service.login(body.email, body.password)
-
-    except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
+    return await auth_service.login(body.email, body.password)
 
 
 @router.post("/token")
