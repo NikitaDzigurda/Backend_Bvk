@@ -1,9 +1,14 @@
 from fastapi import Depends, HTTPException
+from fastapi.params import Header
 from sqlalchemy.ext.asyncio import AsyncSession
 from fastapi.security import OAuth2PasswordBearer
 from jose import jwt, JWTError
 
 from typing import Annotated
+
+from starlette.datastructures import Headers
+from starlette.websockets import WebSocket
+
 from settings import DBSettings
 from database.provider import get_db_session
 from repository import UserRepository, UploadsRepository, RecognitionTasksRepository
@@ -18,15 +23,8 @@ def get_uploads_repository(session: Annotated[AsyncSession, Depends(get_db_sessi
 def get_recognition_tasks_repository(session: Annotated[AsyncSession, Depends(get_db_session)]):
     return RecognitionTasksRepository(session)
 
-def get_recognition_service(uploads_repository: Annotated[UploadsRepository, Depends(get_uploads_repository)],
-                            recognition_tasks_repository: Annotated[RecognitionTasksRepository, Depends(get_recognition_tasks_repository)]) -> RecognitionService:
-    return RecognitionService(uploads_repository=uploads_repository, recognition_tasks_repository=recognition_tasks_repository)
-
-RecognitionServiceDep = Annotated[RecognitionService, Depends(get_recognition_service)]
-
 async def get_user_repository(session: Annotated[AsyncSession, Depends(get_db_session)]) -> UserRepository:
     return UserRepository(db_session=session)
-
 
 async def get_auth_service(
     user_repository: Annotated[UserRepository, Depends(get_user_repository)]
@@ -40,6 +38,12 @@ async def get_auth_service(
     except Exception as e:
         raise RuntimeError(f"Failed to create AuthService: {e}")
 
+def get_recognition_service(uploads_repository: Annotated[UploadsRepository, Depends(get_uploads_repository)],
+                            recognition_tasks_repository: Annotated[RecognitionTasksRepository, Depends(get_recognition_tasks_repository)],
+                            auth_service: Annotated[AuthService, Depends(get_auth_service)]) -> RecognitionService:
+    return RecognitionService(uploads_repository=uploads_repository, recognition_tasks_repository=recognition_tasks_repository, auth_service=auth_service)
+
+RecognitionServiceDep = Annotated[RecognitionService, Depends(get_recognition_service)]
 
 async def get_user_service(
         user_repository: Annotated[UserRepository, Depends(get_user_repository)],

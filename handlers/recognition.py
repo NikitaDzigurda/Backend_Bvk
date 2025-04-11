@@ -1,7 +1,11 @@
+import json
 import uuid
+from json import JSONDecodeError
+from typing import Annotated
 
 from fastapi import APIRouter, UploadFile, HTTPException, WebSocketException
 from fastapi.exceptions import WebSocketRequestValidationError
+from fastapi.params import Depends
 from jose import jwt
 from starlette import status
 from starlette.background import BackgroundTasks
@@ -9,9 +13,11 @@ from starlette.responses import FileResponse
 from starlette.websockets import WebSocket, WebSocketDisconnect
 
 from dependencies import RecognitionServiceDep, CurrentUserDep
+from model import UserModel
 from repository.recognition_tasks_repository import RecognitionTaskNotFoundException
 from repository.uploads_repository import UploadNotFoundException, UploadsFileDoesntExist
-from service.recognition_service import AccessDeniedException, AlreadyConnectedException, TaskAlreadyCompleteException
+from service.recognition_service import AccessDeniedException, AlreadyConnectedException, TaskAlreadyCompleteException, \
+    TaskStatusConnection
 from settings import DBSettings
 
 router = APIRouter(
@@ -46,31 +52,23 @@ async def get_task_image(id: uuid.UUID, recognition_service: RecognitionServiceD
     return FileResponse(recognition_service.uploads_repository.get_file_path(filename), media_type="image/png")
 
 @router.websocket("/task/{id}/status")
-async def task_live_status(websocket: WebSocket, id: uuid.UUID, recognition_service: RecognitionServiceDep):
-    request_header_dict = dict(websocket.headers)
-
-    if 'access_token' not in request_header_dict.keys():
-        return HTTPException(status_code=status.HTTP_401_UNAUTHORIZED)
-
-    access_token = request_header_dict['access_token']
-    payload = jwt.decode(access_token, DBSettings().JWT_SECRET_KEY, algorithms=[DBSettings().JWT_ENCODE_ALGORITHM])
-    user_id: int = payload.get("user_id")
-
+async def task_live_status(websocket: WebSocket, id: uuid.UUID,
+                           recognition_service: RecognitionServiceDep):
     await websocket.accept()
 
-    try:
-        connection = await recognition_service.connect_status_websocket(websocket, id, user_id)
-    except AccessDeniedException:
-        raise WebSocketException(code=status.WS_1008_POLICY_VIOLATION, reason="Task not found")
-    except RecognitionTaskNotFoundException:
-        raise WebSocketException(code=status.WS_1008_POLICY_VIOLATION, reason="Task not found")
-    except AlreadyConnectedException:
-        raise WebSocketException(code=status.WS_1008_POLICY_VIOLATION, reason="Already connected")
-    except TaskAlreadyCompleteException:
-        raise WebSocketException(code=status.WS_1008_POLICY_VIOLATION, reason="Task has already been completed")
+    connection: TaskStatusConnection = await recognition_service.connect_status_websocket(websocket, id)
 
     try:
         while True:
-            await websocket.receive()
+            message = None
+            try:
+                message = await websocket.receive_json()
+            except JSONDecodeError:
+                await connection.disconnect(code=status.WS_1008_POLICY_VIOLATION, reason="JSON decode error")
+
+            do_disconnect = await connection.on_message(message)
+            if do_disconnect:
+                break
+
     except WebSocketDisconnect:
         await connection.on_disconnect()
