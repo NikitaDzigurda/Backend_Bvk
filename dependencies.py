@@ -9,6 +9,7 @@ from database.provider import get_db_session
 from repository import UserRepository, UploadsRepository, RecognitionTasksRepository
 from service import AuthService, UserService, RecognitionService
 from exception import TokenNotCorrectException
+from client import GoogleClient
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="auth/token")
 
@@ -27,18 +28,24 @@ RecognitionServiceDep = Annotated[RecognitionService, Depends(get_recognition_se
 async def get_user_repository(session: Annotated[AsyncSession, Depends(get_db_session)]) -> UserRepository:
     return UserRepository(db_session=session)
 
+async def google_client() -> GoogleClient:
+    return GoogleClient(settings=DBSettings())
 
-async def get_auth_service(
-    user_repository: Annotated[UserRepository, Depends(get_user_repository)]
+def get_auth_service(
+    user_repository: Annotated[UserRepository, Depends(get_user_repository)],
+    google_client: Annotated[GoogleClient, Depends(google_client)]
 ) -> AuthService:
     try:
         settings = DBSettings()
         if not settings.JWT_SECRET_KEY:
             raise ValueError("JWT_SECRET_KEY is missing in settings")
 
-        return AuthService(user_repository=user_repository, settings=settings)
+        return AuthService(user_repository=user_repository,
+                           settings=settings,
+                           google_client=google_client)
+
     except Exception as e:
-        raise RuntimeError(f"Failed to create AuthService: {e}")
+        raise HTTPException(status_code=500, detail=f"Auth service initialization failed: {str(e)}")
 
 
 async def get_user_service(
@@ -58,5 +65,7 @@ async def get_current_user(token: str = Depends(oauth2_scheme)):
 
     except JWTError:
         raise TokenNotCorrectException()
+
+
 
 CurrentUserDep = Annotated[int, Depends(get_current_user)]

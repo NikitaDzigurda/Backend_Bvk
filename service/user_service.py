@@ -1,3 +1,5 @@
+from fastapi import HTTPException
+
 from repository import UserRepository
 from service import AuthService
 from schema import UserLoginSchema, UserCreateSchema

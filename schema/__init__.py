@@ -1,3 +1,3 @@
-from schema.user import UserCreateSchema, UserLoginSchema
+from schema.user import UserCreateSchema, UserLoginSchema, UserGoogleLoginSchema
 
-__all__ = ['UserCreateSchema', 'UserLoginSchema']
+__all__ = ['UserCreateSchema', 'UserLoginSchema', 'UserGoogleLoginSchema']

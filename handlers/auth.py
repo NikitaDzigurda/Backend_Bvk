@@ -7,8 +7,28 @@ from repository import UserRepository
 from schema import UserLoginSchema, UserCreateSchema
 from service import AuthService
 from dependencies import get_auth_service, CurrentUserDep, get_user_repository
-from exception import UserNotFoundedException, UserNotCorrectPasswordException
+from exception import UserNotFoundedException, UserNotCorrectPasswordException, UserAlreadyExistException
 router = APIRouter(prefix="/auth", tags=['auth'])
+
+
+@router.get(
+    '/login/google',
+    response_class=RedirectResponse
+)
+async def google_login(
+        auth_service: Annotated[AuthService, Depends(get_auth_service)]
+):
+    redirect_url = await auth_service.get_google_redirect_url()
+    print(redirect_url)
+    return RedirectResponse(redirect_url)
+
+
+@router.get('/api/google')
+async def google_auth(
+        auth_service: Annotated[AuthService, Depends(get_auth_service)],
+        code: str
+):
+    return auth_service.google_auth(code=code)
 
 
 @router.post(
@@ -31,6 +51,12 @@ async def login(
     except UserNotCorrectPasswordException as e:
         raise HTTPException(
             status_code=401,
+            detail=e.detail
+        )
+
+    except UserAlreadyExistException as e:
+        raise HTTPException(
+            status_code=403,
             detail=e.detail
         )
 

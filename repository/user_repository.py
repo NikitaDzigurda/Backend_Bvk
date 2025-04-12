@@ -1,4 +1,3 @@
-from fastapi import HTTPException, status
 from dataclasses import dataclass
 from sqlalchemy import insert, select
 from passlib.context import CryptContext
@@ -18,7 +17,9 @@ class UserRepository:
     async def create_user(self, user: UserCreateSchema) -> UserModel:
         query = insert(UserModel).values(
             email=user.email,
-            hashed_password=bcrypt_context.hash(user.password)
+            hashed_password=bcrypt_context.hash(user.password),
+            provider=user.provider or 'email',
+            provider_id=user.provider_id
         ).returning(UserModel.id)
 
         result = await self.db_session.execute(query)
@@ -33,5 +34,10 @@ class UserRepository:
 
     async def get_user_by_email(self, email: str) -> UserModel | None:
         query = select(UserModel).where(UserModel.email == email)
+        result = await self.db_session.execute(query)
+        return result.scalar_one_or_none()
+
+    async def get_user_by_provider(self, provider: str) -> UserModel:
+        query = select(UserModel).where(UserModel.provider == provider)
         result = await self.db_session.execute(query)
         return result.scalar_one_or_none()
