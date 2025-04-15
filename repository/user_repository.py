@@ -4,12 +4,17 @@ from sqlalchemy import insert, select
 from passlib.context import CryptContext
 from typing import Optional
 
+from sqlalchemy.exc import IntegrityError
+
 from database import get_db_session
 from model import UserModel
 from schema import UserCreateSchema
 
 bcrypt_context = CryptContext(schemes=['bcrypt'], deprecated='auto')
 
+
+class UserAlreadyExistsException(Exception):
+    pass
 
 @dataclass
 class UserRepository:
@@ -21,7 +26,11 @@ class UserRepository:
             hashed_password=bcrypt_context.hash(user.password)
         ).returning(UserModel.id)
 
-        result = await self.db_session.execute(query)
+        try:
+            result = await self.db_session.execute(query)
+        except IntegrityError:
+            raise UserAlreadyExistsException
+
         user_id: int = result.scalar()
         await self.db_session.commit()
         return await self.get_user(user_id)
