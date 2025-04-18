@@ -15,7 +15,8 @@ class UploadModel(Base):
     __tablename__ = "uploads"
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
-    filename: Mapped[str] = mapped_column()
+    filename: Mapped[str] = mapped_column(nullable=False)
+    content_type: Mapped[str] = mapped_column(nullable=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("usermodel.id"), nullable=True)
 
     user: Mapped["UserModel"] = relationship(foreign_keys=[user_id])

@@ -25,12 +25,14 @@ router = APIRouter(
     tags=['recognition']
 )
 
+SUPPORTED_FILETYPES = ["application/vnd.openxmlformats-officedocument.presentationml.presentation", "application/vnd.ms-powerpoint"]
+
 @router.post("/task")
-async def upload_image(recognition_service: RecognitionServiceDep, file: UploadFile, current_user: CurrentUserDep, background_tasks: BackgroundTasks):
-    if file.size > 5 * 1024 * 1024:
+async def upload_file(recognition_service: RecognitionServiceDep, file: UploadFile, current_user: CurrentUserDep, background_tasks: BackgroundTasks):
+    if file.size > 20 * 1024 * 1024:
         raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail="File exceeds 5MB limit")
 
-    if file.content_type not in "image/jpeg":
+    if file.content_type not in SUPPORTED_FILETYPES:
         print(file.content_type + " type")
         raise HTTPException(status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, detail="Wrong file type")
 
@@ -38,8 +40,8 @@ async def upload_image(recognition_service: RecognitionServiceDep, file: UploadF
 
     return {"task_id": task.id}
 
-@router.get("/task/{id}/image")
-async def get_task_image(id: uuid.UUID, recognition_service: RecognitionServiceDep, current_user: CurrentUserDep):
+@router.get("/task/{id}/file")
+async def receive_task_file(id: uuid.UUID, recognition_service: RecognitionServiceDep, current_user: CurrentUserDep):
     try:
         filename = await recognition_service.get_task_image(id, current_user)
     except UploadNotFoundException:
@@ -49,7 +51,7 @@ async def get_task_image(id: uuid.UUID, recognition_service: RecognitionServiceD
     except AccessDeniedException:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Upload not found")
 
-    return FileResponse(recognition_service.uploads_repository.get_file_path(filename), media_type="image/png")
+    return FileResponse(recognition_service.uploads_repository.get_file_path(filename), media_type="image/jpeg")
 
 @router.websocket("/task/{id}/status")
 async def task_live_status(websocket: WebSocket, id: uuid.UUID,

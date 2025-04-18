@@ -1,0 +1,56 @@
+import asyncio
+import logging
+import os
+import subprocess
+
+import cv2
+import numpy as np
+from pdf2image import convert_from_path
+from pptxtopdf import convert
+
+def pptx_to_pdf_sync(source, destination_path):
+    if os.name == "nt":
+        try:
+            subprocess.Popen([
+                "soffice",
+                "--headless",
+                "--convert-to", "pdf",
+                "--outdir", destination_path,
+                source
+            ]).wait()
+        except subprocess.CalledProcessError as e:
+            logging.error("Error during conversion:", e)
+    else:
+        try:
+            subprocess.run([
+                "libreoffice",
+                "--headless",
+                "--convert-to", "pdf",
+                "--outdir", destination_path,
+                source
+            ], check=True)
+        except subprocess.CalledProcessError as e:
+            print("Error during conversion:",  e)
+
+async def pptx_to_pdf(source, destination):
+    await asyncio.to_thread(pptx_to_pdf_sync, source, destination)
+
+def decompose_pdf_to_images_sync(source, dest_dir):
+    os.mkdir(dest_dir + "/temp")
+    imgs = convert_from_path(source, output_folder=dest_dir + "/temp", fmt="jpg")
+    for img in imgs:
+        img.close()
+
+    result = []
+    for file in os.listdir(f"{dest_dir}/temp"):
+        img = cv2.imread(f"{dest_dir}/temp/{file}")
+        half = cv2.resize(img, (0, 0), fx=0.5, fy=0.5)
+        cv2.imwrite(f"{dest_dir}/{file}", half, [cv2.IMWRITE_JPEG_QUALITY, 90])
+        result.append(f"{dest_dir}/{file}")
+        os.remove(f"{dest_dir}/temp/{file}")
+
+    os.rmdir(f"{dest_dir}/temp")
+    return result
+
+async def decompose_pdf_to_images(source, dest_dir):
+    await asyncio.to_thread(decompose_pdf_to_images_sync, source, dest_dir)

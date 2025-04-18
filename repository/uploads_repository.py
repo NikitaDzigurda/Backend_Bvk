@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from fileinput import filename
 from uuid import uuid4
 
+from aiohttp.web_fileresponse import content_type
 from fastapi import UploadFile
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -25,12 +26,12 @@ class UploadsRepository:
 
     async def create_upload(self, temp_file: UploadFile, user_id):
         file_uuid = uuid4()
-        new_file_loc = self.get_file_path(file_uuid) + ".jpg"
+        new_file_loc = self.get_file_path(file_uuid)
         with open(new_file_loc, 'wb+') as new_file:
             new_file.write(await temp_file.read())
 
         print(f"file written: {new_file_loc}")
-        new_upload_record = UploadModel(id=file_uuid, filename=str(file_uuid) + ".jpg", user_id=user_id)
+        new_upload_record = UploadModel(id=file_uuid, filename=str(file_uuid), user_id=user_id, content_type=temp_file.content_type)
         self.session.add(new_upload_record)
         await self.session.commit()
 
@@ -50,3 +51,6 @@ class UploadsRepository:
 
     def get_file_path(self, filename):
         return f"user-uploads/{filename}"
+
+    async def get_upload_file_path(self, upload: UploadModel):
+        return self.get_file_path(upload.filename)

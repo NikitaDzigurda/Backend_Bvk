@@ -14,6 +14,9 @@ logging.basicConfig(level=logging.INFO, format='[%(asctime)s] [%(name)s] [%(leve
 if not os.path.exists("user-uploads"):
     os.mkdir("user-uploads")
 
+if not os.path.exists("temp"):
+    os.mkdir("temp")
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     asyncio.create_task(background_ml_worker())

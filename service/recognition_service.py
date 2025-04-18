@@ -1,25 +1,25 @@
 import asyncio
-import json
 
-import aiohttp
 import logging
+import os
+import tempfile
 import uuid
 from dataclasses import dataclass
+from uuid import uuid4
 
-import websockets
-from aiohttp import FormData
+from spire.presentation import Presentation, FileFormat
 from starlette import status
 from starlette.background import BackgroundTasks
 from starlette.datastructures import UploadFile
 from starlette.websockets import WebSocket
 from websockets import State, connect
 
-from model import RecognitionTaskModel
+from model import RecognitionTaskModel, UploadModel
 from model.recognition_task_model import RecognitionTaskStatus
 from repository import UploadsRepository, RecognitionTasksRepository
 from repository.recognition_tasks_repository import RecognitionTaskNotFoundException
 from service import AuthService
-from settings import DBSettings
+from utils.pdf_utils import pptx_to_pdf, pptx_to_pdf, decompose_pdf_to_images
 
 
 class AccessDeniedException(Exception):
@@ -53,7 +53,7 @@ class RecognitionService:
     async def get_task(self, id: uuid.UUID):
         return await self.recognition_tasks_repository.get_task(id)
 
-    async def get_task_image(self, id: uuid.UUID, user_id):
+    async def get_task_file(self, id: uuid.UUID, user_id):
         task = await self.recognition_tasks_repository.get_task(id)
         if task.user_id != user_id:
             raise AccessDeniedException
@@ -163,60 +163,26 @@ async def background_ml_worker():
         logging.info(f"handling task {task.id}")
 
         try:
-            is_successful = await handle_ml_task(task, service)
+            is_successful = await handle_task(task, service)
             if is_successful:
                 logging.info("Task has been completed successfully")
             else:
-                logging.info("Task hasn't been completed")
+                logging.warn("Task failed")
         except Exception as e:
             await service.update_task_status(task, RecognitionTaskStatus.FAILED, "Unexpected error occurred")
             raise e
 
-async def handle_ml_task(task: RecognitionTaskModel, service: RecognitionService):
-    data = FormData()
-    data.add_field("username", DBSettings().ML_SERVICE_LOGIN)
-    data.add_field("password", DBSettings().ML_SERVICE_PASSWORD)
-    async with aiohttp.request("post", DBSettings().ML_SERVICE_URL + "/token", data=data) as request:
-        token = (await request.json())["access_token"]
+async def handle_task(task: RecognitionTaskModel, service: RecognitionService):
+    logging.info(f"handling task {task.id}")
+    temp_dir = f"temp/" + str(task.id)
+    os.mkdir(temp_dir)
 
-    logging.info(f"got token: {token}")
+    presentation_path = await service.uploads_repository.get_upload_file_path(task.upload)
+    await pptx_to_pdf(presentation_path, temp_dir)
+    logging.info(f"converted presentation to pdf")
+    os.mkdir(temp_dir + "/images")
+    slide_images = await decompose_pdf_to_images(f"{temp_dir}/{task.upload.id}.pdf", temp_dir + "/images")
 
-    file = open("user-uploads/" + task.upload.filename, 'rb')
-    data = FormData()
-    data.add_field("file", file, content_type="image/jpeg")
-    async with aiohttp.request("post", DBSettings().ML_SERVICE_URL + "/upload", data=data, headers={"Authorization": f"Bearer {token}"}) as request:
-        if request.status // 100 != 2:
-            await service.update_task_status(task, RecognitionTaskStatus.FAILED, "Couldn't upload input")
-            logging.info(f"status: {request.status} data: {await request.text()}")
-            return False
 
-        upload_id = (await request.json())["task_id"]
-        logging.info(f"Upload_id {upload_id}")
 
-    try:
-        async with connect(DBSettings().ML_SERVICE_URL_WSS + f"/ws/{upload_id}?token={token}") as websocket:
-            while True:
-                message_text = await websocket.recv()
-                logging.info(f"got message: {message_text}")
-                message = json.loads(message_text)
-                await service.update_task_status(task, RecognitionTaskStatus.PROCESSING, message["status"])
-                if message["status"] == "Completed":
-                    await service.update_task_status(task, RecognitionTaskStatus.COMPLETE, str(message["class"][0]))
-                    return True
-
-    except websockets.exceptions.ConnectionClosed:
-        await service.update_task_status(task, RecognitionTaskStatus.FAILED, "Service unexpectedly disconnected")
-        return False
-
-async def test_ml_task(task: RecognitionTaskModel, recognition_service: RecognitionService):
-    print("start task")
-    try:
-        await asyncio.sleep(20)
-        print("processing task: " + str(task.id))
-        await recognition_service.update_task_status(task, RecognitionTaskStatus.PROCESSING)
-        await asyncio.sleep(20)
-        print("task complete: " + str(task.id))
-        await recognition_service.update_task_status(task, RecognitionTaskStatus.COMPLETE, "Complete in 2 seconds")
-    except Exception as e:
-        await recognition_service.update_task_status(task, RecognitionTaskStatus.FAILED, "Unexpected error occurred")
-        raise e
+    return True

@@ -4,6 +4,8 @@ WORKDIR /app
 
 RUN echo starting...
 
+RUN sudo apt install libreoffice
+
 RUN pip install poetry
 
 COPY . /app
