@@ -25,12 +25,12 @@ class UploadsRepository:
 
     async def create_upload(self, temp_file: UploadFile, user_id):
         file_uuid = uuid4()
-        new_file_loc = self.get_file_path(file_uuid)
+        new_file_loc = self.get_file_path(file_uuid) + ".jpg"
         with open(new_file_loc, 'wb+') as new_file:
             new_file.write(await temp_file.read())
 
         print(f"file written: {new_file_loc}")
-        new_upload_record = UploadModel(id=file_uuid, filename=str(file_uuid), user_id=user_id)
+        new_upload_record = UploadModel(id=file_uuid, filename=str(file_uuid) + ".jpg", user_id=user_id)
         self.session.add(new_upload_record)
         await self.session.commit()
 

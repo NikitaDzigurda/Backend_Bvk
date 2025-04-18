@@ -1,13 +1,25 @@
+import asyncio
 import os
+from contextlib import asynccontextmanager
+import logging
 
 from fastapi import FastAPI
 from handlers import routers
 from fastapi.middleware.cors import CORSMiddleware
 
+from service.recognition_service import background_ml_worker
+
+logging.basicConfig(level=logging.INFO, format='[%(asctime)s] [%(name)s] [%(levelname)s]: %(message)s')
+
 if not os.path.exists("user-uploads"):
     os.mkdir("user-uploads")
 
-app = FastAPI()
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    asyncio.create_task(background_ml_worker())
+    yield
+
+app = FastAPI(lifespan=lifespan)
 
 origins = ["*"]
 app.add_middleware(
@@ -20,7 +32,6 @@ app.add_middleware(
 
 for router in routers:
     app.include_router(router)
-
 
 @app.get("/")
 def root():

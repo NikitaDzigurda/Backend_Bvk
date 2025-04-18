@@ -1,18 +1,25 @@
 import asyncio
+import json
+
+import aiohttp
+import logging
 import uuid
 from dataclasses import dataclass
 
+import websockets
+from aiohttp import FormData
 from starlette import status
 from starlette.background import BackgroundTasks
 from starlette.datastructures import UploadFile
-from starlette.websockets import WebSocket, WebSocketDisconnect
-from websockets import State
+from starlette.websockets import WebSocket
+from websockets import State, connect
 
 from model import RecognitionTaskModel
 from model.recognition_task_model import RecognitionTaskStatus
 from repository import UploadsRepository, RecognitionTasksRepository
 from repository.recognition_tasks_repository import RecognitionTaskNotFoundException
 from service import AuthService
+from settings import DBSettings
 
 
 class AccessDeniedException(Exception):
@@ -63,7 +70,7 @@ class RecognitionService:
     async def disconnect_status_websocket(self, task_id):
         del active_connections[task_id]
 
-    async def update_task_status(self, task: RecognitionTaskModel, new_status: RecognitionTaskStatus, result: str | None):
+    async def update_task_status(self, task: RecognitionTaskModel, new_status: RecognitionTaskStatus, result: str | None=None):
         await self.recognition_tasks_repository.update_task_status(task.id, new_status, result)
         if task.id not in active_connections:
             return
@@ -71,7 +78,15 @@ class RecognitionService:
         await active_connections[task.id].send_status_update(new_status, result)
 
     async def __start_ml_task(self, task: RecognitionTaskModel, background_tasks: BackgroundTasks):
-        background_tasks.add_task(test_ml_task, task, self)
+        # .add_task(test_ml_task, task, self)
+        await recognition_task_queue.put(BackgroundRecognitionTask(task, self))
+
+recognition_task_queue = asyncio.Queue()
+
+@dataclass
+class BackgroundRecognitionTask:
+    task: RecognitionTaskModel
+    service: RecognitionService
 
 class TaskStatusConnection:
     recognition_service: RecognitionService
@@ -136,12 +151,69 @@ class TaskStatusConnection:
     async def on_disconnect(self):
         await self.recognition_service.disconnect_status_websocket(self.task_id)
 
+async def background_ml_worker():
+    logging.info("background_ml_worker started")
+    while True:
+        queue_item: BackgroundRecognitionTask = await recognition_task_queue.get()
+        service = queue_item.service
+        task_id = queue_item.task.id
+        task = await service.get_task(task_id)
+
+        await service.update_task_status(task, RecognitionTaskStatus.PROCESSING)
+        logging.info(f"handling task {task.id}")
+
+        try:
+            is_successful = await handle_ml_task(task, service)
+            if is_successful:
+                logging.info("Task has been completed successfully")
+            else:
+                logging.info("Task hasn't been completed")
+        except Exception as e:
+            await service.update_task_status(task, RecognitionTaskStatus.FAILED, "Unexpected error occurred")
+            raise e
+
+async def handle_ml_task(task: RecognitionTaskModel, service: RecognitionService):
+    data = FormData()
+    data.add_field("username", DBSettings().ML_SERVICE_LOGIN)
+    data.add_field("password", DBSettings().ML_SERVICE_PASSWORD)
+    async with aiohttp.request("post", DBSettings().ML_SERVICE_URL + "/token", data=data) as request:
+        token = (await request.json())["access_token"]
+
+    logging.info(f"got token: {token}")
+
+    file = open("user-uploads/" + task.upload.filename, 'rb')
+    data = FormData()
+    data.add_field("file", file, content_type="image/jpeg")
+    async with aiohttp.request("post", DBSettings().ML_SERVICE_URL + "/upload", data=data, headers={"Authorization": f"Bearer {token}"}) as request:
+        if request.status // 100 != 2:
+            await service.update_task_status(task, RecognitionTaskStatus.FAILED, "Couldn't upload input")
+            logging.info(f"status: {request.status} data: {await request.text()}")
+            return False
+
+        upload_id = (await request.json())["task_id"]
+        logging.info(f"Upload_id {upload_id}")
+
+    try:
+        async with connect(DBSettings().ML_SERVICE_URL_WSS + f"/ws/{upload_id}?token={token}") as websocket:
+            while True:
+                message_text = await websocket.recv()
+                logging.info(f"got message: {message_text}")
+                message = json.loads(message_text)
+                await service.update_task_status(task, RecognitionTaskStatus.PROCESSING, message["status"])
+                if message["status"] == "Completed":
+                    await service.update_task_status(task, RecognitionTaskStatus.COMPLETE, str(message["class"][0]))
+                    return True
+
+    except websockets.exceptions.ConnectionClosed:
+        await service.update_task_status(task, RecognitionTaskStatus.FAILED, "Service unexpectedly disconnected")
+        return False
+
 async def test_ml_task(task: RecognitionTaskModel, recognition_service: RecognitionService):
     print("start task")
     try:
         await asyncio.sleep(20)
         print("processing task: " + str(task.id))
-        await recognition_service.update_task_status(task, RecognitionTaskStatus.PROCESSING, "")
+        await recognition_service.update_task_status(task, RecognitionTaskStatus.PROCESSING)
         await asyncio.sleep(20)
         print("task complete: " + str(task.id))
         await recognition_service.update_task_status(task, RecognitionTaskStatus.COMPLETE, "Complete in 2 seconds")

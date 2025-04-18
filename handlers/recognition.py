@@ -30,7 +30,7 @@ async def upload_image(recognition_service: RecognitionServiceDep, file: UploadF
     if file.size > 5 * 1024 * 1024:
         raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail="File exceeds 5MB limit")
 
-    if file.content_type not in "image/png":
+    if file.content_type not in "image/jpeg":
         print(file.content_type + " type")
         raise HTTPException(status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, detail="Wrong file type")
 

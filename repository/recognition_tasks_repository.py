@@ -36,7 +36,6 @@ class RecognitionTasksRepository:
 
         task.status = new_status
         task.result = result
-        print(self.session.is_modified(task))
         await self.session.commit()
 
     async def update_task_status_by_id(self, task_id: int, new_status: RecognitionTaskStatus):

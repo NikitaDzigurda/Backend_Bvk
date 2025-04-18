@@ -15,9 +15,12 @@ class DBSettings(BaseSettings):
     PORT: int = 5432
     JWT_SECRET_KEY: str = 'baf452a8d4d142a85ac84eddd965dda14a8b6e0a31bcad87eedf62cd851715ed'
     JWT_ENCODE_ALGORITHM: str = 'HS256'
+    ML_SERVICE_URL: str = "https://det.bvksite.com"
+    ML_SERVICE_URL_WSS: str = "wss://det.bvksite.com"
+    ML_SERVICE_LOGIN: str = "aboba"
+    ML_SERVICE_PASSWORD: str = "thebestabobapassword"
 
     def __init__(self, **values: Any):
-        print("DBSettings __init__")
         super().__init__(**values)
 
     def get_url(self, is_async=True):
