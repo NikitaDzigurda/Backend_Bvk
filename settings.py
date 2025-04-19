@@ -15,10 +15,15 @@ class DBSettings(BaseSettings):
     PORT: int = 5432
     JWT_SECRET_KEY: str = 'baf452a8d4d142a85ac84eddd965dda14a8b6e0a31bcad87eedf62cd851715ed'
     JWT_ENCODE_ALGORITHM: str = 'HS256'
-    ML_SERVICE_URL: str = "https://det.bvksite.com"
-    ML_SERVICE_URL_WSS: str = "wss://det.bvksite.com"
-    ML_SERVICE_LOGIN: str = "aboba"
-    ML_SERVICE_PASSWORD: str = "thebestabobapassword"
+
+    CHATGPT_BASE_URL: str = "https://llm.rdfai.ru/api/providers/openai/v1/chat/completions"
+    CHATGPT_TOKEN: str = "bd4183cb21ae36877c864a9412789e6fe6280c3b7e1a10f34f54975148a88bf6"
+
+    BVKGPT_BASE_URL: str = "https://bvkgpt.bvksite.com"
+    BVKGPT_TOKEN: str = "sk-47a381715a1a4df0a014128a0cbb1e8c"
+
+    CONVERSION_SERVICE_URL: str = "http://det.bvksite.com"
+    CONVERSION_SERVICE_WSS: str = "ws://det.bvksite.com"
 
     def __init__(self, **values: Any):
         super().__init__(**values)

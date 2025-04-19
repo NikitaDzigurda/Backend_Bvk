@@ -35,8 +35,3 @@ app.add_middleware(
 
 for router in routers:
     app.include_router(router)
-
-@app.get("/")
-def root():
-    return "z"
-

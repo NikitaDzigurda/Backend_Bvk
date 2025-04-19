@@ -148,7 +148,7 @@ class TaskStatusConnection:
 
         self.user_id = user.id
         self.is_authorized = True
-        await self.send_status_update(self.task.status, json.loads(self.task.result))
+        await self.send_status_update(self.task.status, json.loads(self.task.result) if self.task.result is not None else "")
         return False
 
     async def disconnect(self, code=status.WS_1000_NORMAL_CLOSURE, reason=""):
@@ -161,6 +161,7 @@ class TaskStatusConnection:
 async def background_ml_worker():
     logging.info("background_ml_worker started")
     while True:
+        logging.info("Awaiting tasks...")
         queue_item: BackgroundRecognitionTask = await recognition_task_queue.get()
         service = queue_item.service
         task_id = queue_item.task.id
@@ -186,7 +187,9 @@ async def handle_task(task: RecognitionTaskModel, service: RecognitionService):
 
     await service.update_task_status(task, RecognitionTaskStatus.PROCESSING, "Converting")
     presentation_path = await service.uploads_repository.get_upload_file_path(task.upload)
+    #await pptx_to_pdf(presentation_path, temp_dir + str(task.upload_id) + ".pdf", task.upload.content_type)
     await pptx_to_pdf(presentation_path, temp_dir)
+
     logging.info(f"converted presentation to pdf")
     # os.mkdir(temp_dir + "/images")
     # slide_images = await decompose_pdf_to_images(f"{temp_dir}/{task.upload.id}.pdf", temp_dir + "/images")
