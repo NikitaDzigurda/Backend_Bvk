@@ -1,11 +1,10 @@
 from pydantic import BaseModel
 
 
-class UserCreateSchema(BaseModel):
+class UserSchema(BaseModel):
     email: str
     password: str
 
 
 class UserLoginSchema(BaseModel):
-    id: int
     access_token: str

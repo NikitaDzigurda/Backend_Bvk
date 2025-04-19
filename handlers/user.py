@@ -5,7 +5,7 @@ from starlette import status
 
 from dependencies import get_user_service
 from repository.user_repository import UserAlreadyExistsException
-from schema import UserCreateSchema, UserLoginSchema
+from schema import UserSchema, UserLoginSchema
 from service import UserService
 
 router = APIRouter(
@@ -19,7 +19,7 @@ router = APIRouter(
             "description": "Unable to create user because user with same email already exists"
         }
     })
-async def create_user(body: UserCreateSchema, user_service: Annotated[UserService, Depends(get_user_service)]):
+async def create_user(body: UserSchema, user_service: Annotated[UserService, Depends(get_user_service)]):
     try:
         return await user_service.create_user(body)
     except UserAlreadyExistsException:

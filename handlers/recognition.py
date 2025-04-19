@@ -29,10 +29,17 @@ router = APIRouter(
 
 SUPPORTED_FILETYPES = ["application/vnd.openxmlformats-officedocument.presentationml.presentation", "application/vnd.ms-powerpoint", "application/pdf"]
 
-@router.post("/task")
+@router.post("/task", description="Upload file for further processing. Supports .pptx, .ppt, .pdf files", responses={
+    "413": {
+        "description": "Given file exceeds upload limit"
+    },
+    "415": {
+        "description": "Given file has wrong type"
+    }
+})
 async def upload_file(recognition_service: RecognitionServiceDep, file: UploadFile, current_user: CurrentUserDep):
     if file.size > 20 * 1024 * 1024:
-        raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail="File exceeds 5MB limit")
+        raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail="File exceeds 20MB limit")
 
     if file.content_type not in SUPPORTED_FILETYPES:
         print(file.content_type + " type")
@@ -42,7 +49,11 @@ async def upload_file(recognition_service: RecognitionServiceDep, file: UploadFi
 
     return {"task_id": task.id}
 
-@router.post("/task/{id}/start")
+@router.post("/task/{id}/start", description="Puts the task with the given id to the queue.", responses={
+    "404": {
+        "description": "Task with the given id doesn't exist or a current user doesn't have access to it"
+    }
+})
 async def start_task(id: uuid.UUID, recognition_service: RecognitionServiceDep, current_user: CurrentUserDep, background_tasks: BackgroundTasks, options: TaskStartOptions):
     try:
         await recognition_service.start_task(id, current_user, background_tasks, options)
@@ -50,19 +61,6 @@ async def start_task(id: uuid.UUID, recognition_service: RecognitionServiceDep, 
         raise HTTPException(status_code=404, detail="Task not found")
     except AccessDeniedException:
         raise HTTPException(status_code=404, detail="Task not found")
-
-@router.get("/task/{id}/file")
-async def receive_task_file(id: uuid.UUID, recognition_service: RecognitionServiceDep, current_user: CurrentUserDep):
-    try:
-        filename = await recognition_service.get_task_image(id, current_user)
-    except UploadNotFoundException:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Upload not found")
-    except UploadsFileDoesntExist:
-        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Upload's file not found")
-    except AccessDeniedException:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Upload not found")
-
-    return FileResponse(recognition_service.uploads_repository.get_file_path(filename), media_type="image/jpeg")
 
 @router.websocket("/task/{id}/status")
 async def task_live_status(websocket: WebSocket, id: uuid.UUID,

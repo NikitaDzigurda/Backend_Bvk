@@ -8,7 +8,7 @@ from sqlalchemy.exc import IntegrityError
 
 from database import get_db_session
 from model import UserModel
-from schema import UserCreateSchema
+from schema import UserSchema
 
 bcrypt_context = CryptContext(schemes=['bcrypt'], deprecated='auto')
 
@@ -20,7 +20,7 @@ class UserAlreadyExistsException(Exception):
 class UserRepository:
     db_session: get_db_session
 
-    async def create_user(self, user: UserCreateSchema) -> UserModel:
+    async def create_user(self, user: UserSchema) -> UserModel:
         query = insert(UserModel).values(
             email=user.email,
             hashed_password=bcrypt_context.hash(user.password)

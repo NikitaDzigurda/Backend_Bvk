@@ -22,7 +22,7 @@ async def lifespan(app: FastAPI):
     asyncio.create_task(background_ml_worker())
     yield
 
-app = FastAPI(lifespan=lifespan)
+app = FastAPI(lifespan=lifespan, description="Backend for presentation and document analyzer")
 
 origins = ["*"]
 app.add_middleware(
