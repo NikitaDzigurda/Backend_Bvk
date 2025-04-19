@@ -1,7 +1,7 @@
 FROM python:3.12.10-bookworm
 
 RUN apt update && apt install libreoffice -y
-RUN sudo apt-get install build-essential libpoppler-cpp-dev pkg-config python-dev
+RUN apt-get install build-essential libpoppler-cpp-dev pkg-config python-dev
 
 WORKDIR /app
 
