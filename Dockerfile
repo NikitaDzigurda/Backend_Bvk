@@ -1,6 +1,6 @@
 FROM python:3.12.10-bookworm
 
-RUN apt update && apt install libreoffice -y
+RUN apt update && apt install libreoffice python-poppler -y
 
 WORKDIR /app
 
