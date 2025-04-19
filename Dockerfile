@@ -1,10 +1,12 @@
 FROM python:3.12.10-bookworm
 
-RUN apt update && apt install libreoffice python-poppler -y
+RUN apt update && apt install libreoffice -y
 
 WORKDIR /app
 
 RUN echo starting...
+
+RUN pip install python-poppler
 
 RUN pip install poetry
 
