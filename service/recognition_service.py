@@ -1,25 +1,26 @@
 import asyncio
+import json
 
 import logging
 import os
 import tempfile
 import uuid
 from dataclasses import dataclass
-from uuid import uuid4
 
-from spire.presentation import Presentation, FileFormat
 from starlette import status
 from starlette.background import BackgroundTasks
 from starlette.datastructures import UploadFile
 from starlette.websockets import WebSocket
-from websockets import State, connect
+from websockets import State
 
-from model import RecognitionTaskModel, UploadModel
+from model import RecognitionTaskModel
 from model.recognition_task_model import RecognitionTaskStatus
 from repository import UploadsRepository, RecognitionTasksRepository
 from repository.recognition_tasks_repository import RecognitionTaskNotFoundException
+from schema.recongition_task import TaskStartOptions
 from service import AuthService
-from utils.pdf_utils import pptx_to_pdf, pptx_to_pdf, decompose_pdf_to_images
+from service.openai_handler import process_images, process_text
+from utils.pdf_utils import pptx_to_pdf, decompose_pdf_to_images, extract_text_from_pdf
 
 
 class AccessDeniedException(Exception):
@@ -39,12 +40,19 @@ class RecognitionService:
     uploads_repository: UploadsRepository
     recognition_tasks_repository: RecognitionTasksRepository
 
-    async def start_task(self, file: UploadFile, user_id, background_tasks: BackgroundTasks):
+    async def upload_task(self, file: UploadFile, user_id):
         upload = await self.receive_file(file, user_id)
         new_task = await self.recognition_tasks_repository.add_task(upload_id=upload.id, user_id=user_id)
-        await self.__start_ml_task(new_task, background_tasks)
 
         return new_task
+
+    async def start_task(self, task_id, user_id, background_tasks: BackgroundTasks, options: TaskStartOptions):
+        task = await self.recognition_tasks_repository.get_task(task_id)
+        if task.user_id != user_id:
+            raise AccessDeniedException
+
+        await self.recognition_tasks_repository.update_task_options(task.id, options)
+        await self.__start_ml_task(task, background_tasks)
 
     async def receive_file(self, file: UploadFile, user_id):
         upload = await self.uploads_repository.create_upload(file, user_id)
@@ -68,17 +76,18 @@ class RecognitionService:
         return active_connections[task_id]
 
     async def disconnect_status_websocket(self, task_id):
-        del active_connections[task_id]
+        if task_id in active_connections:
+            del active_connections[task_id]
 
-    async def update_task_status(self, task: RecognitionTaskModel, new_status: RecognitionTaskStatus, result: str | None=None):
-        await self.recognition_tasks_repository.update_task_status(task.id, new_status, result)
+    async def update_task_status(self, task: RecognitionTaskModel, new_status: RecognitionTaskStatus, result: str | None=None, json_result=None):
+        message = json_result if json_result is not None else {"message": result}
+        await self.recognition_tasks_repository.update_task_status(task.id, new_status, json.dumps(message))
         if task.id not in active_connections:
             return
 
-        await active_connections[task.id].send_status_update(new_status, result)
+        await active_connections[task.id].send_status_update(new_status, message)
 
     async def __start_ml_task(self, task: RecognitionTaskModel, background_tasks: BackgroundTasks):
-        # .add_task(test_ml_task, task, self)
         await recognition_task_queue.put(BackgroundRecognitionTask(task, self))
 
 recognition_task_queue = asyncio.Queue()
@@ -105,7 +114,7 @@ class TaskStatusConnection:
     async def connect(self):
         pass
 
-    async def send_status_update(self, new_status: RecognitionTaskStatus, result: str | None, do_disconnect=True):
+    async def send_status_update(self, new_status: RecognitionTaskStatus, result, do_disconnect=True):
         if not self.is_authorized:
             return
 
@@ -139,14 +148,12 @@ class TaskStatusConnection:
 
         self.user_id = user.id
         self.is_authorized = True
-        await self.send_status_update(self.task.status, self.task.result)
+        await self.send_status_update(self.task.status, json.loads(self.task.result))
         return False
 
     async def disconnect(self, code=status.WS_1000_NORMAL_CLOSURE, reason=""):
         if self.socket.state != State.CLOSED:
             await self.socket.close(code=code, reason=reason)
-
-        await self.on_disconnect()
 
     async def on_disconnect(self):
         await self.recognition_service.disconnect_status_websocket(self.task_id)
@@ -177,12 +184,21 @@ async def handle_task(task: RecognitionTaskModel, service: RecognitionService):
     temp_dir = f"temp/" + str(task.id)
     os.mkdir(temp_dir)
 
+    await service.update_task_status(task, RecognitionTaskStatus.PROCESSING, "Converting")
     presentation_path = await service.uploads_repository.get_upload_file_path(task.upload)
     await pptx_to_pdf(presentation_path, temp_dir)
     logging.info(f"converted presentation to pdf")
-    os.mkdir(temp_dir + "/images")
-    slide_images = await decompose_pdf_to_images(f"{temp_dir}/{task.upload.id}.pdf", temp_dir + "/images")
+    # os.mkdir(temp_dir + "/images")
+    # slide_images = await decompose_pdf_to_images(f"{temp_dir}/{task.upload.id}.pdf", temp_dir + "/images")
 
+    """async def on_slide_processed(response, progress, max_progress):
+        await service.update_task_status(task, RecognitionTaskStatus.PROCESSING, f"Analyzing {progress}/{max_progress}")
 
+    results = await process_images(temp_dir + "/images", slide_images, on_slide_processed)"""
 
+    slide_texts = await extract_text_from_pdf(f"{temp_dir}/{task.upload_id}.pdf")
+    await service.update_task_status(task, RecognitionTaskStatus.PROCESSING, "Analyzing")
+    results = await process_text(slide_texts)
+
+    await service.update_task_status(task, RecognitionTaskStatus.COMPLETE, json_result={"message": "done", "responses": results})
     return True

@@ -4,9 +4,8 @@ import os
 import subprocess
 
 import cv2
-import numpy as np
 from pdf2image import convert_from_path
-from pptxtopdf import convert
+from PyPDF2 import PdfReader
 
 def pptx_to_pdf_sync(source, destination_path):
     if os.name == "nt":
@@ -53,4 +52,15 @@ def decompose_pdf_to_images_sync(source, dest_dir):
     return result
 
 async def decompose_pdf_to_images(source, dest_dir):
-    await asyncio.to_thread(decompose_pdf_to_images_sync, source, dest_dir)
+    return await asyncio.to_thread(decompose_pdf_to_images_sync, source, dest_dir)
+
+def extract_text_from_pdf_sync(source):
+    pdf = PdfReader(source)
+    result = []
+    for page in pdf.pages:
+        result.append(page.extract_text())
+
+    return result
+
+async def extract_text_from_pdf(source):
+    return await asyncio.to_thread(extract_text_from_pdf_sync, source)

@@ -1,2 +1,0 @@
-class TemporaryStorageService:
-    pass

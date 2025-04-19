@@ -1,11 +1,13 @@
 import uuid
 from dataclasses import dataclass
 
+from click import option
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
 from model.recognition_task_model import RecognitionTaskModel, RecognitionTaskStatus
+from schema.recongition_task import TaskStartOptions
 
 
 class RecognitionTaskNotFoundException(Exception):
@@ -30,6 +32,18 @@ class RecognitionTasksRepository:
             raise RecognitionTaskNotFoundException
 
         return result_task
+
+    async def update_task_options(self, task_id: uuid.UUID, options: TaskStartOptions):
+        task = await self.get_task(task_id)
+        task.analysis_mode = options.analysis_mode
+        task.model = options.model
+        task.prompt = options.prompt
+        task.create_tags = options.create_tags
+        task.create_ideas = options.create_ideas
+        task.create_summary = options.create_ideas
+        task.create_annotations = options.create_annotations
+
+        await self.session.commit()
 
     async def update_task_status(self, task_id: uuid.UUID, new_status: RecognitionTaskStatus, result: str | None):
         task = await self.get_task(task_id)

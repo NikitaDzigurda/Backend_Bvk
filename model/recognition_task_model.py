@@ -17,12 +17,29 @@ class RecognitionTaskStatus(enum.Enum):
     COMPLETE = 2
     FAILED = 3
 
+
+class AnalysisMode(enum.Enum):
+    TEXT_ONLY = 0
+    IMAGES = 1
+
+
+class AnalysisModel(enum.Enum):
+    CHATGPT = 0
+
+
 class RecognitionTaskModel(Base):
     __tablename__ = "recognition_tasks"
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
     status: Mapped[RecognitionTaskStatus] = mapped_column(nullable=False, default=RecognitionTaskStatus.PENDING)
     result: Mapped[str] = mapped_column(nullable=True)
+    analysis_mode: Mapped[AnalysisMode] = mapped_column(nullable=True)
+    model: Mapped[AnalysisModel] = mapped_column(nullable=True)
+    create_tags: Mapped[bool] = mapped_column(nullable=True)
+    create_summary: Mapped[bool] = mapped_column(nullable=True)
+    create_annotations: Mapped[bool] = mapped_column(nullable=True)
+    create_ideas: Mapped[bool] = mapped_column(nullable=True)
+    prompt: Mapped[str] = mapped_column(nullable=True)
     upload_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("uploads.id"), nullable=False)
     user_id: Mapped[int] = mapped_column(ForeignKey("usermodel.id"), nullable=True)
 

@@ -14,8 +14,10 @@ from starlette.websockets import WebSocket, WebSocketDisconnect
 
 from dependencies import RecognitionServiceDep, CurrentUserDep
 from model import UserModel
+from model.recognition_task_model import AnalysisModel, AnalysisMode
 from repository.recognition_tasks_repository import RecognitionTaskNotFoundException
 from repository.uploads_repository import UploadNotFoundException, UploadsFileDoesntExist
+from schema.recongition_task import TaskStartOptions
 from service.recognition_service import AccessDeniedException, AlreadyConnectedException, TaskAlreadyCompleteException, \
     TaskStatusConnection
 from settings import DBSettings
@@ -28,7 +30,7 @@ router = APIRouter(
 SUPPORTED_FILETYPES = ["application/vnd.openxmlformats-officedocument.presentationml.presentation", "application/vnd.ms-powerpoint"]
 
 @router.post("/task")
-async def upload_file(recognition_service: RecognitionServiceDep, file: UploadFile, current_user: CurrentUserDep, background_tasks: BackgroundTasks):
+async def upload_file(recognition_service: RecognitionServiceDep, file: UploadFile, current_user: CurrentUserDep):
     if file.size > 20 * 1024 * 1024:
         raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail="File exceeds 5MB limit")
 
@@ -36,9 +38,18 @@ async def upload_file(recognition_service: RecognitionServiceDep, file: UploadFi
         print(file.content_type + " type")
         raise HTTPException(status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, detail="Wrong file type")
 
-    task = await recognition_service.start_task(file, current_user, background_tasks)
+    task = await recognition_service.upload_task(file, current_user)
 
     return {"task_id": task.id}
+
+@router.post("/task/{id}/start")
+async def start_task(id: uuid.UUID, recognition_service: RecognitionServiceDep, current_user: CurrentUserDep, background_tasks: BackgroundTasks, options: TaskStartOptions):
+    try:
+        await recognition_service.start_task(id, current_user, background_tasks, options)
+    except RecognitionTaskNotFoundException:
+        raise HTTPException(status_code=404, detail="Task not found")
+    except AccessDeniedException:
+        raise HTTPException(status_code=404, detail="Task not found")
 
 @router.get("/task/{id}/file")
 async def receive_task_file(id: uuid.UUID, recognition_service: RecognitionServiceDep, current_user: CurrentUserDep):
