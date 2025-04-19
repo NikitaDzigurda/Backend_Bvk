@@ -40,8 +40,8 @@ class RecognitionTasksRepository:
         task.prompt = options.prompt
         task.create_tags = options.create_tags
         task.create_ideas = options.create_ideas
-        task.create_summary = options.create_ideas
-        task.create_annotations = options.create_annotations
+        task.create_summary = options.create_summary
+        task.create_structure = options.create_structure
 
         await self.session.commit()
 

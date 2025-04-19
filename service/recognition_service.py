@@ -3,7 +3,6 @@ import json
 
 import logging
 import os
-import tempfile
 import uuid
 from dataclasses import dataclass
 
@@ -14,12 +13,12 @@ from starlette.websockets import WebSocket
 from websockets import State
 
 from model import RecognitionTaskModel
-from model.recognition_task_model import RecognitionTaskStatus
+from model.recognition_task_model import RecognitionTaskStatus, AnalysisMode
 from repository import UploadsRepository, RecognitionTasksRepository
 from repository.recognition_tasks_repository import RecognitionTaskNotFoundException
 from schema.recongition_task import TaskStartOptions
 from service import AuthService
-from service.openai_handler import process_images, process_text
+from service.ai_service import process_images, process_text
 from utils.pdf_utils import pptx_to_pdf, decompose_pdf_to_images, extract_text_from_pdf
 
 
@@ -185,23 +184,27 @@ async def handle_task(task: RecognitionTaskModel, service: RecognitionService):
     temp_dir = f"temp/" + str(task.id)
     os.mkdir(temp_dir)
 
-    await service.update_task_status(task, RecognitionTaskStatus.PROCESSING, "Converting")
     presentation_path = await service.uploads_repository.get_upload_file_path(task.upload)
-    #await pptx_to_pdf(presentation_path, temp_dir + str(task.upload_id) + ".pdf", task.upload.content_type)
-    await pptx_to_pdf(presentation_path, temp_dir)
+    if task.upload.content_type in ("application/vnd.openxmlformats-officedocument.presentationml.presentation", "application/vnd.ms-powerpoint"):
+        await service.update_task_status(task, RecognitionTaskStatus.PROCESSING, "Converting")
+        pdf_path = temp_dir + "/" + str(task.upload_id) + ".pdf"
+        await pptx_to_pdf(presentation_path, temp_dir)
+        logging.info(f"converted presentation to pdf")
+    else:
+        pdf_path = presentation_path
 
-    logging.info(f"converted presentation to pdf")
-    # os.mkdir(temp_dir + "/images")
-    # slide_images = await decompose_pdf_to_images(f"{temp_dir}/{task.upload.id}.pdf", temp_dir + "/images")
+    if task.analysis_mode == AnalysisMode.IMAGES:
+        os.mkdir(temp_dir + "/images")
+        slide_images = await decompose_pdf_to_images(f"{temp_dir}/{task.upload.id}.pdf", temp_dir + "/images")
 
-    """async def on_slide_processed(response, progress, max_progress):
-        await service.update_task_status(task, RecognitionTaskStatus.PROCESSING, f"Analyzing {progress}/{max_progress}")
+        async def on_slide_processed(response, progress, max_progress):
+            await service.update_task_status(task, RecognitionTaskStatus.PROCESSING, f"Analyzing {progress}/{max_progress}")
 
-    results = await process_images(temp_dir + "/images", slide_images, on_slide_processed)"""
-
-    slide_texts = await extract_text_from_pdf(f"{temp_dir}/{task.upload_id}.pdf")
-    await service.update_task_status(task, RecognitionTaskStatus.PROCESSING, "Analyzing")
-    results = await process_text(slide_texts)
+        results = await process_images(temp_dir + "/images", slide_images, on_slide_processed, custom_prompt=task.prompt, model=task.model)
+    else:
+        slide_texts = await extract_text_from_pdf(pdf_path)
+        await service.update_task_status(task, RecognitionTaskStatus.PROCESSING, "Analyzing")
+        results = await process_text(slide_texts, custom_prompt=task.prompt, model=task.model)
 
     await service.update_task_status(task, RecognitionTaskStatus.COMPLETE, json_result={"message": "done", "responses": results})
     return True

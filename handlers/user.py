@@ -14,9 +14,11 @@ router = APIRouter(
 )
 
 
-@router.post(
-    '/',
-    response_model=UserLoginSchema)
+@router.post('/', response_model=UserLoginSchema, description="Create a user with a given email and password", responses={
+        "401": {
+            "description": "Unable to create user because user with same email already exists"
+        }
+    })
 async def create_user(body: UserCreateSchema, user_service: Annotated[UserService, Depends(get_user_service)]):
     try:
         return await user_service.create_user(body)

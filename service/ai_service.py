@@ -4,6 +4,10 @@ import aiohttp
 import base64
 from typing import List, Dict, Optional
 
+from markdown import Markdown
+
+from model import RecognitionTaskModel
+from model.recognition_task_model import AnalysisModel
 from settings import DBSettings
 
 
@@ -168,25 +172,29 @@ class AIController:
             keep_history=keep_history
         )
 
-async def process_text(slide_texts):
+async def process_text(slide_texts, custom_prompt=None, model=AnalysisModel.CHATGPT):
     controller = AIController()
 
     prompt = "Привет, твоя задача подробно законспектировать презентацию, написать рекомендации по ее улучшению. Далее я буду писать по 1му тексту каждого слайда с его номером."
     for i, text in enumerate(slide_texts):
         prompt += f"\nСлайд {i+1}:\nf{slide_texts}"
 
-    prompt += "\nОтлично! Теперь напиши 4 блока каждый из который начинается на AMNx и заканчивается на AMNENDx где x номер блока. Блоки: теги #, краткая анотация и описание, структура презентации и ключевые идеи, идеи по улучшению презентации (оформление текст картинки)."
+    prompt += "\nОтлично! Теперь напиши 4 блока каждый из который начинается на AMNx и заканчивается на AMNENDx где x номер блока. Блоки: теги #, краткая анотация и описание, структура презентации и ключевые идеи, идеи по улучшению презентации (оформление текст картинки).\n"
+
+    if custom_prompt is not None and custom_prompt != "":
+        prompt += "Учти пожелания пользователя: " + custom_prompt
 
     response = await controller.run_interaction(
         prompt=prompt,
         image_path=None,
-        keep_history=True
+        keep_history=True,
+        model="gpt-4o" if model == AnalysisModel.CHATGPT else "mistral-nemo:latest"
     )
 
-    print(response)
+    logging.debug(response)
     return __parse_response(response)
 
-async def process_images(workdir, images, on_slide_processed):
+async def process_images(workdir, images, on_slide_processed, custom_prompt, model):
     controller = AIController()
 
     interactions = [
@@ -204,31 +212,37 @@ async def process_images(workdir, images, on_slide_processed):
             "keep_history": True
         })
 
+    end_prompt = "Отлично! Теперь напиши 4 блока каждый из который начинается на AMNx и заканчивается на AMNENDx где x номер блока. Блоки: теги #, краткая анотация и описание, структура презентации и ключевые идеи, идеи по улучшению презентации (оформление текст картинки)."
+    if custom_prompt is not None and custom_prompt != "":
+        end_prompt += "\nУчти пожелания пользователя: " + custom_prompt
+
     interactions.append({
-        "prompt": "Отлично! Теперь напиши 4 блока каждый из который начинается на AMNx и заканчивается на AMNENDx где x номер блока. Блоки: теги #, краткая анотация и описание, структура презентации и ключевые идеи, идеи по улучшению презентации (оформление текст картинки).",
+        "prompt": end_prompt,
         "image": None,
         "keep_history": True
     })
 
     response = ""
     for id, interaction in enumerate(interactions):
-        print(f"\nОтправка запроса: {interaction['prompt']}")
+        logging.debug(f"\nОтправка запроса: {interaction['prompt']}")
         response = await controller.run_interaction(
             prompt=interaction["prompt"],
             image_path=interaction.get("image"),
             keep_history=interaction.get("keep_history", False),
-            model="gpt-4o"
+            model="gpt-4o" if model == AnalysisModel.CHATGPT else "mistral-nemo:latest"
         )
-        print("Ответ от модели:")
-        print(response)
+        logging.debug(response)
         await on_slide_processed(response, id, len(interactions))
 
     return __parse_response(response)
 
-def __parse_response(response):
+def __parse_response(response: str):
+    response = response.replace("#", "")
+    response = response.replace("*", "")
+
     tags_response = response[response.find("AMN1") + 4:response.find("AMNEND1")]
     annotation_response = response[response.find("AMN2") + 4:response.find("AMNEND2")]
     structure_response = response[response.find("AMN3") + 4:response.find("AMNEND3")]
     recommendations_response = response[response.find("AMN4") + 4:response.find("AMNEND4")]
-    return {"tags": tags_response, "annotation": annotation_response, "structure": structure_response,
+    return {"tags": tags_response, "summary": annotation_response, "structure": structure_response,
             "recommendations": recommendations_response}

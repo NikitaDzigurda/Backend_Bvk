@@ -17,6 +17,6 @@ class TaskStartOptions(BaseModel):
     model: Optional[AnalysisModel] = None
     create_tags: Optional[bool] = None
     create_summary: Optional[bool] = None
-    create_annotations: Optional[bool] = None
+    create_structure: Optional[bool] = None
     create_ideas: Optional[bool] = None
     prompt: Optional[str] = None

@@ -4,10 +4,13 @@ import os
 import subprocess
 
 import cv2
+import fitz
 from pdf2image import convert_from_path
 from PyPDF2 import PdfReader
+import aspose.slides as slides
 
-def pptx_to_pdf_sync(source, destination_path):
+
+def pptx_to_pdf_sync_(source, destination_path):
     if os.name == "nt":
         try:
             subprocess.Popen([
@@ -31,8 +34,12 @@ def pptx_to_pdf_sync(source, destination_path):
         except subprocess.CalledProcessError as e:
             print("Error during conversion:",  e)
 
+def pptx_to_pdf_sync(source, destination):
+    with slides.Presentation(source) as presentation:
+        presentation.save(destination + "-temp", slides.export.SaveFormat.PDF)
+
 async def pptx_to_pdf(source, destination):
-    await asyncio.to_thread(pptx_to_pdf_sync, source, destination)
+    await asyncio.to_thread(pptx_to_pdf_sync_, source, destination)
 
 def decompose_pdf_to_images_sync(source, dest_dir):
     os.mkdir(dest_dir + "/temp")

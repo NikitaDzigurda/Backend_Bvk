@@ -27,7 +27,7 @@ router = APIRouter(
     tags=['recognition']
 )
 
-SUPPORTED_FILETYPES = ["application/vnd.openxmlformats-officedocument.presentationml.presentation", "application/vnd.ms-powerpoint"]
+SUPPORTED_FILETYPES = ["application/vnd.openxmlformats-officedocument.presentationml.presentation", "application/vnd.ms-powerpoint", "application/pdf"]
 
 @router.post("/task")
 async def upload_file(recognition_service: RecognitionServiceDep, file: UploadFile, current_user: CurrentUserDep):
