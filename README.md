@@ -1,21 +1,128 @@
-# Комиты пишем только ТАК:
+# QuantumLogic — AI-ассистент для анализа документов
 
-[![Latest Release](https://git.bvksite.com/xacaton-sirius-2025/backend/-/badges/release.svg)](https://git.bvksite.com/xacaton-sirius-2025/backend/-/releases)
-[![pipeline status](https://git.bvksite.com/xacaton-sirius-2025/backend/badges/main/pipeline.svg)](https://git.bvksite.com/xacaton-sirius-2025/backend/-/commits/main)
+## Описание проекта
+**QuantumLogic** — это backend-сервис, созданный в рамках хакатона для автоматизированного анализа документов (**PDF**, **PPT**, **PPTX**).  
+Сервис интегрирует модели ИИ (**OpenAI GPT-4o**, **BVKGPT**) для извлечения структурированных данных:  
+- теги  
+- аннотации  
+- структура документа  
+- рекомендации по улучшению  
 
+Проект решает проблему ручной и субъективной обработки документов, сокращая время анализа **с часов до минут**.
+
+---
+
+## Основные возможности
+- **Аутентификация и управление пользователями** — регистрация, логин, JWT-аутентификация.
+- **Загрузка и обработка файлов** — поддержка PDF, PPT, PPTX, авто-конвертация, ограничение до 20 МБ.
+- **Анализ документов с ИИ**:
+  - **Текстовый режим** — извлечение текста.
+  - **Режим изображений** — анализ слайдов и визуалов.
+  - Выбор модели: GPT-4o или BVKGPT.
+  - Настраиваемые параметры анализа.
+- **Фоновая обработка задач** — асинхронная очередь ML-задач.
+- **Реал-тайм обновления** — WebSocket-уведомления о статусе.
+- **Контейнеризация** — Docker + docker-compose.
+- **API-документация** — Swagger.
+
+---
+
+## Архитектура
+Проект реализован по многослойной архитектуре (**DDD**):
+
+- **Модели и схемы**: SQLAlchemy (ORM), Pydantic (валидация)
+- **Бизнес-логика**: AuthService, UserService, RecognitionService
+- **Доступ к данным**: UserRepository, UploadsRepository, RecognitionTasksRepository
+- **API-контроллеры**: auth.py, user.py, recognition.py
+- **Инфраструктура**: Docker, PostgreSQL, WebSocket, Swagger
+
+---
+
+## Интеграция с AI-моделями
+- **OpenAIVisionAPIHandler** — взаимодействие с OpenAI GPT-4o (текст + изображения).
+- **BVKGPTAPIHandler** — локальное или удалённое подключение BVKGPT.
+- Запросы отправляются через `aiohttp`, результаты — JSON с логами ошибок.
+
+---
+
+## Структура базы данных
+**СУБД:** PostgreSQL (Docker)
+
+- **UserModel** — пользователи (email, пароль в хэше)
+- **UploadModel** — загруженные файлы (имя, тип, ID пользователя)
+- **RecognitionTaskModel** — задачи анализа (статус, режим, модель, промпт, результат)
+
+---
+
+## Сценарий работы
+1. **Пользователь**:
+   - Регистрируется или входит в аккаунт
+   - Загружает документ
+   - Запускает задачу анализа с нужными настройками
+   - Отслеживает статус задачи в WebSocket
+   - Получает результат в JSON
+
+2. **Сервер**:
+   - Валидирует токен и файл
+   - Сохраняет файл
+   - Конвертирует PPT/PPTX в PDF
+   - Извлекает текст или изображения
+   - Отправляет в выбранную ИИ-модель
+   - Возвращает результат пользователю
+
+---
+
+## Система ролей
+- **Пользователь**:
+  - Загрузка файлов
+  - Запуск анализа
+  - Получение результатов
+  - Отслеживание задач в реальном времени
+
+---
+
+## Стек технологий
+- **Языки:** Python 3.12.10
+- **Фреймворк:** FastAPI
+- **БД:** PostgreSQL + SQLAlchemy + Alembic
+- **Обработка файлов:** PyPDF2, pdf2image, OpenCV, Aspose.Slides, LibreOffice
+- **Интеграция ИИ:** aiohttp, OpenAI GPT-4o, BVKGPT
+- **Аутентификация:** JWT, bcrypt
+- **Документация:** Swagger
+- **DevOps:** Docker, docker-compose
+- **Управление зависимостями:** Poetry
+
+---
+
+## Установка и запуск
+
+### 1. Клонирование репозитория
+```bash
+git clone <repository_url>
+cd quantumlogic-backend
 ```
-Решена задача 4
-
-ля-ля-ля
-
-Changelog: docs
+### 2. Установка зависимостей
+```bash
+poetry install
+poetry add uvicorn[standard] alembic
 ```
-
+### 3. Настройка переменных окружения
+```bash
+JWT_SECRET_KEY=<your_jwt_secret>
+CHATGPT_TOKEN=<your_openai_token>
+CHATGPT_BASE_URL=https://api.openai.com/v1
+BVKGPT_TOKEN=<your_bvkgpt_token>
+BVKGPT_BASE_URL=<your_bvkgpt_url>
+DB_HOST=db
+DB_USER=trial-api
+DB_PASSWORD=password
+DB_NAME=trial
 ```
-  feat
-  feature
-  bug
-  performance
-  docs
-  merge
+### 4. Инициализация базы данных
+```bash
+poetry run alembic upgrade head
+```
+### 5. Запуск
+```bash
+docker-compose up --build
 ```
